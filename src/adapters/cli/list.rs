@@ -6,7 +6,7 @@ use chrono::{DateTime, Local};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use super::render;
-use crate::application::{Entry, FileSystem, Projects, Store, Target};
+use crate::application::{Entry, FileSystem, Projects, Store, Target, Tree};
 use crate::domain::Kind;
 
 pub fn list<F: FileSystem, S: Store>(
@@ -14,16 +14,19 @@ pub fn list<F: FileSystem, S: Store>(
     target: &Target,
     all: bool,
     long: bool,
-    recursive: bool,
+    depth: Option<usize>,
     out: &mut impl Write,
 ) -> io::Result<()> {
-    if recursive {
+    if let Some(depth) = depth {
+        let entries = projects.annotation_tree(target, depth, |name| {
+            all || !name.as_bytes().starts_with(b".")
+        })?;
         writeln!(
             out,
             "{}/",
             render::name(target.entry.path.as_os_str()).trim_end_matches('/')
         )?;
-        return tree(projects, target, all, long, "", out);
+        return tree(&entries, &target.entry.path, long, "", out);
     }
     let mut rows = Vec::new();
     for (entry, record) in projects.list(target, |entry| visible(entry, all))? {
@@ -78,42 +81,42 @@ pub fn list<F: FileSystem, S: Store>(
     Ok(())
 }
 
-fn tree<F: FileSystem, S: Store>(
-    projects: &Projects<F, S>,
-    target: &Target,
-    all: bool,
+fn tree(
+    tree_entries: &Tree,
+    directory: &Path,
     long: bool,
     prefix: &str,
     out: &mut impl Write,
 ) -> io::Result<()> {
     let columns = terminal_width();
-    let entries = projects.list(target, |entry| visible(entry, all))?;
-    let mut entries = entries.into_iter().peekable();
+    let Some(entries) = tree_entries.get(directory) else {
+        return Ok(());
+    };
+    let mut entries = entries.iter().peekable();
     while let Some((entry, record)) = entries.next() {
         let last = entries.peek().is_none();
         let branch = if last { "└── " } else { "├── " };
-        let directory = entry.kind == Kind::Directory;
-        let nested = directory && projects.is_nested(target, &entry.path)?;
-        let marker = if nested { " [project]" } else { "" };
         let label = label(&entry.path, entry.kind, long)?;
-        let style = annotation_style(entry.kind, &record);
-        let comment = render::comment(entry.kind, record);
+        let style = annotation_style(entry.kind, record);
+        let comment = match record {
+            Some(record) if record.kind == entry.kind && record.comment.is_none() => {
+                "[Description]".to_owned()
+            }
+            _ => render::comment(entry.kind, record.clone()),
+        };
         let comment = match columns {
             Some(columns) => truncate(
                 &comment,
-                columns.saturating_sub(
-                    prefix.width() + branch.width() + label.width() + marker.width() + 2,
-                ),
+                columns.saturating_sub(prefix.width() + branch.width() + label.width() + 2),
             ),
             None => comment,
         };
         let comment = styled(&comment, style);
         let label = styled(&label, directory_style(entry.kind));
-        writeln!(out, "{prefix}{branch}{label}{marker}  {comment}")?;
-        if directory && !nested {
-            let child = projects.target(&entry.path)?;
+        writeln!(out, "{prefix}{branch}{label}  {comment}")?;
+        if entry.kind == Kind::Directory {
             let next = format!("{prefix}{}", if last { "    " } else { "│   " });
-            tree(projects, &child, all, long, &next, out)?;
+            tree(tree_entries, &entry.path, long, &next, out)?;
         }
     }
     Ok(())

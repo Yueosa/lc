@@ -70,7 +70,7 @@ fn nested_projects_round_trip_and_survive_outer_clear() {
     run(source, &["set", "config.toml", "配置"], "");
 
     let tree = run(source, &["-R"], "");
-    assert!(tree.contains("converter/ [project]"));
+    assert!(!tree.contains("converter/"));
     assert!(!tree.contains("devices.csv"));
 
     let work = tempfile::tempdir().unwrap();
@@ -120,6 +120,25 @@ fn hidden_project_is_only_opened_when_visible() {
     let root = root.path();
     fs::create_dir(root.join(".broken")).unwrap();
     fs::write(root.join(".broken/.lc.json"), b"invalid JSON").unwrap();
+    run(root, &["set", "config.toml", "config"], "");
     assert!(run(root, &["-R"], "").contains("config.toml"));
     assert!(!cli(root, &["-a".as_ref()], "").status.success());
+}
+
+#[test]
+fn recursive_listing_prunes_unannotated_branches_and_respects_tree_level() {
+    let root = sample();
+    let root = root.path();
+    let item = "tools/converter/plugins/csv/samples/devices.csv";
+    fs::create_dir_all(root.join("rust/target/debug")).unwrap();
+    fs::write(root.join("rust/target/debug/artifact"), "").unwrap();
+    run(root, &["set", item, "CSV sample"], "");
+    run(root, &["set", "config.toml", "config"], "");
+
+    let full = run(root, &["-R"], "");
+    assert!(full.contains("tools/") && full.contains("devices.csv"));
+    assert!(!full.contains("target/") && !full.contains("artifact"));
+    let limited = run(root, &["-L", "1"], "");
+    assert!(limited.contains("config.toml") && !limited.contains("tools/"));
+    assert_eq!(limited, run(root, &["-R", "-L", "1"], ""));
 }

@@ -16,8 +16,8 @@ lc set tools/converter/plugins/csv/samples/devices.csv "供应商样例"
 lc set tools/reporter/templates/daily.txt "日报模板"
 ```
 
-- 在仓库根运行 `lc -R`，应看到普通目录中的内容，并在 converter 和 reporter 两个项目根停止递归。
-- 在 `tools/converter` 运行 `lc -R`，应看到 `src/convert.py` 的注释，并在 CSV 子项目根停止递归。
+- 在仓库根运行 `lc -R`，应看到外层的 `config.toml` 和 `deploy/` 注释。
+- 在 `tools/converter` 运行 `lc -R`，应看到 `src/convert.py` 的注释，CSV 子项目中的注释从该子项目查看。
 - 在 `tools/converter/plugins/csv/samples` 运行 `lc`，应看到 `devices.csv` 的注释。
 - 在仓库根运行 `lc -a`，应能看到 `.github/`。
 - 从根目录导出，再在另一份样例中只初始化外层项目。导入包后，应创建嵌套清单并恢复各级注释。

@@ -147,10 +147,6 @@ impl<F: FileSystem, S: Store> Projects<F, S> {
 }
 
 impl<F: FileSystem, S: Store> Projects<F, S> {
-    pub fn is_nested(&self, target: &Target, directory: &Path) -> io::Result<bool> {
-        Ok(self.fs.project_root(directory)? != target.root)
-    }
-
     pub fn edit(
         &self,
         target: &Target,

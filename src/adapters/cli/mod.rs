@@ -4,6 +4,7 @@ mod list;
 mod render;
 
 use std::io::{self, IsTerminal, Write};
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -27,9 +28,12 @@ struct Args {
     /// Show permissions, size and modification time.
     #[arg(short)]
     long: bool,
-    /// Display a tree, stopping at nested projects.
+    /// Display an annotation tree for the current project.
     #[arg(short = 'R')]
     recursive: bool,
+    /// Display the annotation tree up to this many levels.
+    #[arg(short = 'L', value_name = "LEVEL")]
+    level: Option<NonZeroUsize>,
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -198,7 +202,13 @@ fn execute_target<F: FileSystem, S: Store>(
         Some(Command::Clear { all, .. }) => batch::clean(projects, &target, *all, false, out),
         Some(Command::Export { output, .. }) => batch::export(projects, &target, output, out),
         Some(Command::Import { input, .. }) => batch::import(projects, &target, input, out),
-        None => list::list(projects, &target, args.all, args.long, args.recursive, out),
+        None => {
+            let depth = args
+                .level
+                .map(NonZeroUsize::get)
+                .or_else(|| args.recursive.then_some(usize::MAX));
+            list::list(projects, &target, args.all, args.long, depth, out)
+        }
     }
 }
 
