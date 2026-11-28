@@ -141,6 +141,17 @@ lc edit src/runtime/
 
 打开用户默认的文本编辑器，并预填 Comment 和 Description。可以只改一项，也可以同时修改。Comment 为单行，Description 可以包含多行。编辑器正常退出后，命令校验内容并一次性保存。
 
+```text
+Comment: 下载目录
+---
+Description
+下载东西用的
+    介绍文本...
+---
+```
+
+短注释写在 `Comment:` 同一行。详细描述写在 `Description` 标题下面、最后一条 `---` 上面。保留标题和两条分隔线。删除某个字段的正文即可清空它。
+
 编辑完成并保存后：
 
 ```console
